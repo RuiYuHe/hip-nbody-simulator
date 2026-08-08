@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 900" font-family="Menlo, Consolas, monospace">
+  <style>
+    .box { fill: #f4f4f4; stroke: #333333; stroke-width: 1.5; }
+    .box2 { fill: #ffffff; stroke: #666666; stroke-width: 1; }
+    .diamond { fill: #eeeeee; stroke: #333333; stroke-width: 1.5; }
+    .title { font-size: 20px; font-weight: bold; fill: #111111; }
+    .header { font-size: 14px; font-weight: bold; fill: #111111; }
+    .sub { font-size: 12.5px; fill: #222222; }
+    .small { font-size: 11.5px; fill: #444444; }
+    .label { font-size: 12px; fill: #333333; }
+    .arrow { stroke: #333333; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .dashed { stroke: #555555; stroke-width: 1.3; fill: none; stroke-dasharray: 5,4; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#333333"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="980" height="900" fill="#ffffff"/>
+
+  <text x="490" y="24" text-anchor="middle" class="title">Dual-GPU Simulation Pipeline</text>
+  <text x="490" y="41" text-anchor="middle" class="small">GPU 0 and GPU 1 run concurrently on separate HIP streams — no cross-sync until final readback</text>
+
+  <!-- Host box -->
+  <rect x="290" y="50" width="400" height="46" rx="4" class="box"/>
+  <text x="490" y="70" text-anchor="middle" class="header">Host</text>
+  <text x="490" y="87" text-anchor="middle" class="sub">read scenario, build 3 mass/device-flag variants</text>
+
+  <!-- arrows down to two GPU boxes -->
+  <path d="M 400 96 L 260 145" class="arrow"/>
+  <path d="M 580 96 L 720 145" class="arrow"/>
+
+  <!-- GPU 0 box -->
+  <rect x="40" y="148" width="420" height="200" rx="4" class="box"/>
+  <text x="250" y="170" text-anchor="middle" class="header">GPU 0 — stream0</text>
+  <text x="250" y="188" text-anchor="middle" class="sub">Problem 1: gravity devices' mass forced to 0</text>
+  <rect x="60" y="200" width="380" height="130" rx="3" class="box2"/>
+  <text x="250" y="220" text-anchor="middle" class="small">for step in 1 .. 200,000:</text>
+  <text x="80" y="240" class="small">1. force kernel (adaptive, see below)</text>
+  <text x="80" y="258" class="small">2. fused update: velocity, then position</text>
+  <text x="80" y="276" class="small">3. track running min asteroid-planet dist</text>
+  <text x="250" y="300" text-anchor="middle" class="small">runs the full 200,000 steps —</text>
+  <text x="250" y="316" text-anchor="middle" class="small">Problem 1 has no collision to exit early on</text>
+
+  <!-- GPU 1 box -->
+  <rect x="520" y="148" width="420" height="200" rx="4" class="box"/>
+  <text x="730" y="170" text-anchor="middle" class="header">GPU 1 — stream1</text>
+  <text x="730" y="188" text-anchor="middle" class="sub">Problem 2: gravity devices active</text>
+  <rect x="540" y="200" width="380" height="130" rx="3" class="box2"/>
+  <text x="730" y="220" text-anchor="middle" class="small">for step in 1 .. 200,000:</text>
+  <text x="560" y="240" class="small">1. force kernel (adaptive, see below)</text>
+  <text x="560" y="258" class="small">2. fused update: velocity, then position</text>
+  <text x="560" y="276" class="small">3. check asteroid-planet collision</text>
+  <text x="730" y="300" text-anchor="middle" class="small">every 1,000 steps: host reads hit-flag —</text>
+  <text x="730" y="316" text-anchor="middle" class="small">stops stepping this GPU once a hit is found</text>
+
+  <!-- arrows down to decision -->
+  <path d="M 250 348 L 400 400" class="arrow"/>
+  <path d="M 730 348 L 580 400" class="arrow"/>
+
+  <!-- decision diamond -->
+  <polygon points="490,378 610,428 490,478 370,428" class="diamond"/>
+  <text x="490" y="424" text-anchor="middle" class="small">did Problem 2</text>
+  <text x="490" y="440" text-anchor="middle" class="small">hit the planet?</text>
+
+  <!-- no branch -->
+  <path d="M 370 428 L 150 428 L 150 468" class="arrow"/>
+  <text x="260" y="418" text-anchor="middle" class="label">no</text>
+  <rect x="40" y="470" width="220" height="60" rx="4" class="box"/>
+  <text x="150" y="495" text-anchor="middle" class="sub">device_id = -1</text>
+  <text x="150" y="513" text-anchor="middle" class="sub">missile_cost = 0</text>
+
+  <!-- yes branch -->
+  <text x="510" y="500" class="label">yes</text>
+  <path d="M 490 478 L 490 540" class="arrow"/>
+
+  <!-- Problem 3 box -->
+  <rect x="290" y="542" width="400" height="200" rx="4" class="box"/>
+  <text x="490" y="565" text-anchor="middle" class="header">Problem 3 — device sweep</text>
+  <text x="490" y="583" text-anchor="middle" class="sub">test gravity devices two at a time</text>
+  <rect x="310" y="596" width="360" height="120" rx="3" class="box2"/>
+  <text x="330" y="616" class="small">device A, mass -&gt; 0 on GPU 0 / stream0</text>
+  <text x="330" y="634" class="small">device B, mass -&gt; 0 on GPU 1 / stream1</text>
+  <text x="330" y="652" class="small">same dual-stream, early-exit loop as above,</text>
+  <text x="330" y="670" class="small">now also tracking missile travel-time</text>
+  <text x="330" y="694" class="small">keep lowest-cost device among pairs</text>
+  <text x="330" y="710" class="small">whose test run avoided the collision</text>
+
+  <!-- self loop for repeat -->
+  <path d="M 690 600 C 760 590, 760 660, 690 660" class="dashed"/>
+  <text x="765" y="632" class="small">repeat for</text>
+  <text x="765" y="648" class="small">next pair</text>
+
+  <!-- arrow down to output -->
+  <path d="M 490 742 L 490 780" class="arrow"/>
+  <path d="M 150 530 L 150 790 L 400 790" class="arrow"/>
+
+  <!-- output box -->
+  <rect x="290" y="792" width="400" height="70" rx="4" class="box"/>
+  <text x="490" y="816" text-anchor="middle" class="header">Output</text>
+  <text x="490" y="836" text-anchor="middle" class="sub">min-dist, hit-time-step, device-id, missile-cost</text>
+  <text x="490" y="852" text-anchor="middle" class="small">written to the result file</text>
+</svg>
